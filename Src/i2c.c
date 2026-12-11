@@ -17,7 +17,11 @@ void i2c_init(void){
 	 * Slave finishes ACK: Slave removes voltage from its NMOS gate -> its NMOS turns OFF -> nothing pulls SDA to GND anymore -> pull-up resistor brings SDA back up to 3.3V (HIGH).
 	 * */
 
-	//According to I2C Master mode required sequence (26.3.3)
+	//Resetting i2c before configuring
+	I2C1->CR1 |= (1<<15); // Peripheral under reset state
+	I2C1->CR1 &= ~(1<<15); // Peripheral not under reset state
+
+	//According to I2C Master mode required sequence (26.3.3 - rm008)
 	I2C1->CR2 &= ~(0x3F);
 	I2C1->CR2 |= (8<<0); //Configuring peripheral clock freq (FREQ) 8MHz | Tpclk = 125 ns
 	I2C1->CCR &= ~((1<<15)|(0xFFF<<0));
