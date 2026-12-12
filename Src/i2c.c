@@ -29,4 +29,24 @@ void i2c_init(void){
 	//DUTY 0 was chosen, since fPCLK must be multiple of 10MHz to reach 400kHz in FM mode, so DUTY 1 was avoided as our fPCLK is 8MHz
 	// CCR=7, (1*7*125)+(2*7*125)=2625ns, 1/2625ns =380.9kHz SCL | if DUTY 1 was chosen, for 8MHz PCLK we would get 320kHz SCL, which is far from desired 400kHz SCL
 	I2C1->TRISE |= (3<<0); // 300 ns / 125 ns = 2.4 | Taking intg part, 2 and add 1 = 3 | Max SCL rise time allow for FM is 300 ns
+
+	I2C1->CR1 |= (1<<0); // I2C ENABLED
+}
+
+void clear_address(void){
+	volatile uint32_t temp;
+	temp = (I2C1->SR1); //reading SR1
+	temp = (I2C1->SR2); //reads SR2 and clears the flag
+	(void)temp;//avoiding unused variable warning
+}
+
+void i2c_write_bytes(uint8_t target_addr){
+
+	I2C1->CR1 |= (1<<8);// Start Generation set
+	while(!(I2C1->SR1 & (1<<0))); // Wait till start condition generated
+
+	I2C1->DR = (uint8_t)((target_addr<<1) | 0); // 7:1 = Target address, 0 = Write req
+	//Checking ADDR = will be set if slave replied ACK
+	while(!(I2C1->SR1 & (1<<1))); // Wait till ADDR flag is set
+	clear_address(); //ADDR flag cleared
 }

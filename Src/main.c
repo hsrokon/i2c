@@ -2,4 +2,5 @@
 
 void main(void){
 	i2c_init();
+	mpu_init();
 }
