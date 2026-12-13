@@ -40,7 +40,8 @@ void clear_address(void){
 	(void)temp;//avoiding unused variable warning
 }
 
-void i2c_write_bytes(uint8_t target_addr){
+void i2c_write_bytes(uint8_t target_addr, const uint8_t *data, uint16_t len){ //len tell total number of bytes we are sending
+	if (len == 0) return; // Precaution, if mistakenly called with len 0 so it does not generate a start condition & wait for BTF while no data written to DR
 
 	I2C1->CR1 |= (1<<8);// Start Generation set
 	while(!(I2C1->SR1 & (1<<0))); // Wait till start condition generated
@@ -49,4 +50,13 @@ void i2c_write_bytes(uint8_t target_addr){
 	//Checking ADDR = will be set if slave replied ACK
 	while(!(I2C1->SR1 & (1<<1))); // Wait till ADDR flag is set
 	clear_address(); //ADDR flag cleared
+
+	//Sending bytes
+	for(uint16_t i=0; i<len; i++){
+		while(!(I2C1->SR1 & (1<<7))); //Check & Wait for TxE flag
+		I2C1->DR = data[i]; //Sending bytes 1 by 1
+	}
+
+	while(!(I2C1->SR1 & (1<<2))); // Waiting for BTF (Byte Transferred)
+	I2C1->CR1 |= (1<<9); // Stop Generation, also clears BTF
 }
