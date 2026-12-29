@@ -10,9 +10,9 @@ void i2c_init(void){
 	// SCL,SDA configured for AFO Open-Drain 50MHz.
 	// Open-Drain lets multiple device use SCL,SDA by pulling low or releasing to high without shorting 3.3v to GND, because of 4.7k Ohm register in between
 
-	/* Master Slave communication on Open-Drain
+	/* Master Slave communication on Open-Drain working principle
 	 * Master wants SDA LOW (0): Master puts voltage on its own NMOS gate -> its NMOS turns ON -> current flows from 3.3V through pull-up resistor into its NMOS to GND -> SDA is 0V (LOW).
-	 * Master finishes & wants to let go: Master removes voltage from its NMOS gate -> its NMOS turns OFF -> 3.3V through the pull-up resistor charges the SDA wire back up to 3.3V (HIGH) over a short rise time.
+	 * Master finishes & wants to let go: Master removes voltage from its NMOS gate -> its NMOS turns OFF -> 3.3V through the pull-up resistor charges the SDA wire back up to 3.3V (HIGH) over a short "rise time".
 	 * Slave wants to send ACK (0): Slave puts voltage on its own NMOS gate -> its NMOS turns ON -> current flows from 3.3V through the same pull-up resistor into the slave's NMOS to GND -> SDA drops back to 0V (LOW).
 	 * Slave finishes ACK: Slave removes voltage from its NMOS gate -> its NMOS turns OFF -> nothing pulls SDA to GND anymore -> pull-up resistor brings SDA back up to 3.3V (HIGH).
 	 * */
@@ -25,7 +25,9 @@ void i2c_init(void){
 	I2C1->CR2 &= ~(0x3F);
 	I2C1->CR2 |= (8<<0); //Configuring peripheral clock freq (FREQ) 8MHz | Tpclk = 125 ns
 	I2C1->CCR &= ~((1<<15)|(0xFFF<<0));
-	I2C1->CCR |= (1<<15)|(0x07<<0); // Config. Clock Control reg for Fast mode, DUTY=0 | FM 400kHz, Tscl=2500ns, Tpclk=125ns | 2500/(2+1)*125 =apprx 7 = CCR
+	I2C1->CCR |= (1<<15)|(0x07<<0);//CCR controls serial clock in master mode | 0x07 = 7
+	// Config. Clock Control reg for Fast mode, DUTY=0(Tlow/Thigh=2/1) | FM 400kHz, target Tscl=2500ns, & we have Tpclk=125ns
+	// 2500/(2+1)*125 =apprx 7 = CCR | Tlow = fall time+SCL low pulse width = 2*7*125= 1750ns | Thigh = rise time+SCL high pulse width = 1*7*125 = 875ns | Thigh
 	//DUTY 0 was chosen, since fPCLK must be multiple of 10MHz to reach 400kHz in FM mode, so DUTY 1 was avoided as our fPCLK is 8MHz
 	// CCR=7, (1*7*125)+(2*7*125)=2625ns, 1/2625ns =380.9kHz SCL | if DUTY 1 was chosen, for 8MHz PCLK we would get 320kHz SCL, which is far from desired 400kHz SCL
 	I2C1->TRISE |= (3<<0); // 300 ns / 125 ns = 2.4 | Taking intg part, 2 and add 1 = 3 | Max SCL rise time allow for FM is 300 ns
