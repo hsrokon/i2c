@@ -26,10 +26,10 @@ void i2c_init(void){
 	I2C1->CR2 |= (8<<0); //Configuring peripheral clock freq (FREQ) 8MHz | Tpclk = 125 ns
 	I2C1->CCR &= ~((1<<15)|(0xFFF<<0));
 	I2C1->CCR |= (1<<15)|(0x07<<0);//CCR controls serial clock in master mode | 0x07 = 7
-	// Config. Clock Control reg for Fast mode, DUTY=0(Tlow/Thigh=2/1) | FM 400kHz, target Tscl=2500ns, & we have Tpclk=125ns
-	// 2500/(2+1)*125 =apprx 7 = CCR | Tlow = fall time+SCL low pulse width = 2*7*125= 1750ns | Thigh = rise time+SCL high pulse width = 1*7*125 = 875ns | Thigh
-	//DUTY 0 was chosen, since fPCLK must be multiple of 10MHz to reach 400kHz in FM mode, so DUTY 1 was avoided as our fPCLK is 8MHz
-	// CCR=7, (1*7*125)+(2*7*125)=2625ns, 1/2625ns =380.9kHz SCL | if DUTY 1 was chosen, for 8MHz PCLK we would get 320kHz SCL, which is far from desired 400kHz SCL
+	// Config. Clock Control reg for Fast mode, DUTY=0(Tlow/Thigh=2/1) | Fast Mode: Target values 400kHz,Tscl=2500ns, & we have Tpclk=125ns | 2500/(2+1)*125 = 6.67 = ~ 7 = CCR
+	// Tlow = fall time+SCL low pulse width = 2*7*125= 1750ns | Thigh = rise time+SCL high pulse width = 1*7*125 = 875ns | Tlow+Thigh=2625ns(381kHz), for CCR=6, Tlow+Thigh=2250ns(444kHz, higher than 400kHz)
+	// DUTY 0 was chosen, since for DUTY 1 fPCLK must need to be multiple of 10MHz to reach 400kHz in FM mode, so it was avoided as our fPCLK is 8MHz
+	// if DUTY 1 was chosen, for 8MHz PCLK, after calculating we would get 320kHz SCL, which is far from desired 400kHz SCL
 	I2C1->TRISE |= (3<<0); // 300 ns / 125 ns = 2.4 | Taking intg part, 2 and add 1 = 3 | Max SCL rise time allow for FM is 300 ns
 
 	I2C1->CR1 |= (1<<0); // I2C ENABLED
@@ -43,17 +43,17 @@ void clear_address(void){
 }
 
 void i2c_write_bytes(uint8_t target_addr, const uint8_t *data, uint16_t len){ //len tell total number of bytes we are sending
-	if (len == 0) return; // Precaution, if mistakenly called with len 0 so it does not generate a start condition & wait for BTF while no data written to DR
+	if (len == 0) return; // Precaution, if mistakenly called with len 0 so it does not generate a start condition & wait for BTF(Byte Transferred) while no data written to DR
 
 	I2C1->CR1 |= (1<<8);// Start Generation set
 	while(!(I2C1->SR1 & (1<<0))); // Wait till start condition generated
 
 	I2C1->DR = (uint8_t)((target_addr<<1) | 0); // 7:1 = Target address, 0 = Write req
 	//Checking ADDR = will be set if slave replied ACK
-	while(!(I2C1->SR1 & (1<<1))); // Wait till ADDR flag is set
+	while(!(I2C1->SR1 & (1<<1))); // Wait till ADDR flag is set, if so than it means ACK is done and Address transfer complete
 	clear_address(); //ADDR flag cleared
 
-	//Sending bytes
+	//Sending bytes | after sending the slave address, now here we send the register and values that will be written consequently, here "data" parameter includes the register and value, and "len" is the length of the array
 	for(uint16_t i=0; i<len; i++){
 		while(!(I2C1->SR1 & (1<<7))); //Check & Wait for TxE flag
 		I2C1->DR = data[i]; //Sending bytes 1 by 1
