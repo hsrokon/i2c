@@ -42,6 +42,8 @@ void clear_address(void){
 	(void)temp;//avoiding unused variable warning
 }
 
+//I2C Write flow:
+// Start condition > Device Addr + Write > ACK > Reg Addr.> ACK > Data> ACK > Stop condition
 void i2c_write_bytes(uint8_t target_addr, const uint8_t *data, uint16_t len){ //len tell total number of bytes we are sending
 	if (len == 0) return; // Precaution, if mistakenly called with len 0 so it does not generate a start condition & wait for BTF(Byte Transferred) while no data written to DR
 
@@ -59,6 +61,24 @@ void i2c_write_bytes(uint8_t target_addr, const uint8_t *data, uint16_t len){ //
 		I2C1->DR = data[i]; //Sending bytes 1 by 1
 	}
 
-	while(!(I2C1->SR1 & (1<<2))); // Waiting for BTF (Byte Transferred)
+	while(!(I2C1->SR1 & (1<<2))); // Waiting for BTF (Byte Transferred) to set = 1.
 	I2C1->CR1 |= (1<<9); // Stop Generation, also clears BTF
+}
+
+//I2C Read reg flow:
+// Start condition > Device Addr + Write > ACK > Reg Addr.> ACK > Repeated Start > Device Addr + Read > ACK > "MasterReceive/SlaveTransmit" > NACK > Stop condition
+// In "MasterReceive/SlaveTransmit", for 1 byte read it's only Data[0], for n byte read its (Data[0..N-2]>ACK)*(N-1) Data(N-1)
+void i2c_read_reg(uint8_t target_addr, uint8_t reg_address, const uint8_t *data, uint16_t len){
+	if(len==0) return;
+
+	I2C1->CR1 |= (1<<8); //Start generation
+	while(!(I2C1->SR1 & (1<<0)));//Waiting for start condition generated
+
+	I2C1->DR = (uint8_t)(target_addr<<1 | 0);//Transferring device address
+	while(!(I2C1->SR1 & (1<<1))); //Waiting for ADDR to set
+	clear_address();
+
+	I2C1->DR = reg_address; //Declaring the register I want to read
+	while(!(I2C1->SR1 & (1<<2))); //Waiting for Byte Transferred to set 1
+
 }
